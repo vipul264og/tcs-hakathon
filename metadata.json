@@ -1,0 +1,6 @@
+{
+  "name": "Meridian BranchIQ",
+  "description": "Intelligent Branch Service Load and Customer Experience Optimizer for banking operations, predictive footfall and wait-time analytics, staffing optimization, and customer redirection.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
