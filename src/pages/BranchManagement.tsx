@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { Plus, Search, Trash2, Calendar, Pencil, Check } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { api } from '../services/api';
 import { SERVICE_CATEGORIES } from '../types/banking';
 import type {
@@ -10,14 +11,17 @@ import type {
   StaffAvailability,
 } from '../types/banking';
 import {
+  AnimatedNumber,
   EmptyState,
   ErrorBanner,
   getTomorrowIso,
-  LoadingBlock,
+  MetricTile,
   PageHeader,
   SectionPanel,
   SemanticText,
+  SkeletonCard,
 } from '../components/ui';
+import { springs, staggerContainer, staggerItem } from '../lib/motion';
 
 export function BranchManagement({
   user,
@@ -318,8 +322,79 @@ export function BranchManagement({
         </div>
       )}
 
-      {showCreateForm && user.role === 'admin' && (
-        <SectionPanel
+      {/* Network Summary KPI Grid */}
+      <motion.div
+        variants={staggerContainer}
+        initial="hidden"
+        animate="visible"
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+      >
+        <motion.div variants={staggerItem}>
+          <MetricTile
+            label="Monitored Branches"
+            value={<AnimatedNumber value={directoryBranches.length} />}
+            meta={`${cities.length} city zones`}
+          />
+        </motion.div>
+        <motion.div variants={staggerItem}>
+          <MetricTile
+            label="Active Staff on Shift"
+            value={
+              <>
+                <AnimatedNumber
+                  value={directoryBranches.reduce((s, b) => s + (b.available_staff_count ?? 0), 0)}
+                />
+                {' / '}
+                <AnimatedNumber
+                  value={directoryBranches.reduce((s, b) => s + b.total_staff, 0)}
+                />
+              </>
+            }
+            meta="Across filtered directory"
+          />
+        </motion.div>
+        <motion.div variants={staggerItem}>
+          <MetricTile
+            label="Live Queue Total"
+            value={
+              <AnimatedNumber
+                value={directoryBranches.reduce((s, b) => s + (b.current_queue_total ?? 0), 0)}
+              />
+            }
+            meta="Customers currently waiting"
+          />
+        </motion.div>
+        <motion.div variants={staggerItem}>
+          <MetricTile
+            label="High / Critical Load"
+            value={
+              <AnimatedNumber
+                value={
+                  directoryBranches.filter(
+                    (b) => b.traffic_status === 'High' || b.traffic_status === 'Critical'
+                  ).length
+                }
+              />
+            }
+            meta="Branches needing attention"
+            tone={
+              directoryBranches.some((b) => b.traffic_status === 'Critical')
+                ? 'critical'
+                : 'default'
+            }
+          />
+        </motion.div>
+      </motion.div>
+
+      <AnimatePresence>
+        {showCreateForm && user.role === 'admin' && (
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={springs.snappy}
+          >
+            <SectionPanel
           title="Register New Demonstration Branch"
           subtitle="Administrator action — creates branch record, initial staff roster, and queue rows in SQLite"
         >
@@ -443,7 +518,9 @@ export function BranchManagement({
             </div>
           </form>
         </SectionPanel>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Directory + Detail Panel */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -544,12 +621,28 @@ export function BranchManagement({
         </div>
 
         <div className="lg:col-span-5 space-y-6">
-          {loadingDetail ? (
-            <SectionPanel title="Branch Details">
-              <LoadingBlock rows={5} />
-            </SectionPanel>
-          ) : detail ? (
-            <>
+          <AnimatePresence mode="wait">
+            {loadingDetail ? (
+              <motion.div
+                key="branch-detail-loading"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.15 }}
+                className="space-y-4"
+              >
+                <SkeletonCard lines={3} />
+                <SkeletonCard lines={3} />
+              </motion.div>
+            ) : detail ? (
+              <motion.div
+                key={detail.branch.branch_id}
+                initial={{ opacity: 0, x: 16 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -12 }}
+                transition={springs.snappy}
+                className="space-y-6"
+              >
               <SectionPanel
                 title={detail.branch.branch_name}
                 subtitle={`${detail.branch.branch_id} · ${detail.branch.address} · ${detail.branch.operating_hours}`}
@@ -865,8 +958,9 @@ export function BranchManagement({
                   ))}
                 </div>
               </SectionPanel>
-            </>
-          ) : null}
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
         </div>
       </div>
     </div>

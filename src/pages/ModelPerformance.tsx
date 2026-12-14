@@ -10,15 +10,19 @@ import {
   YAxis,
 } from 'recharts';
 import { FileCode2, RefreshCw, Upload } from 'lucide-react';
+import { motion } from 'motion/react';
 import { api } from '../services/api';
 import type { AuthUser } from '../types/banking';
 import {
+  AnimatedNumber,
   ErrorBanner,
-  LoadingBlock,
   MetricTile,
   PageHeader,
   SectionPanel,
+  SkeletonCard,
+  SkeletonChart,
 } from '../components/ui';
+import { springs, staggerContainer, staggerItem } from '../lib/motion';
 
 export function ModelPerformance({ user }: { user: AuthUser }) {
   const [data, setData] = useState<Awaited<ReturnType<typeof api.getModelPerformance>> | null>(
@@ -118,6 +122,7 @@ export function ModelPerformance({ user }: { user: AuthUser }) {
   };
 
   const [artifactUploadBusy, setArtifactUploadBusy] = useState(false);
+  const [taskFocus, setTaskFocus] = useState<'all' | 'footfall' | 'waiting_time'>('all');
 
   const handleArtifactFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -181,35 +186,114 @@ export function ModelPerformance({ user }: { user: AuthUser }) {
       )}
 
       {loading && !data ? (
-        <LoadingBlock rows={5} />
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {Array.from({ length: 4 }).map((_, idx) => (
+              <SkeletonCard key={idx} />
+            ))}
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <SkeletonChart heightClass="h-60" />
+            <SkeletonChart heightClass="h-60" />
+          </div>
+        </div>
       ) : data ? (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <MetricTile
-              label="Active Footfall Model R²"
-              value={activeFootfall?.r2?.toFixed(4) ?? '—'}
-              meta={`${activeFootfall?.model_name ?? ''} · MAE ${activeFootfall?.mae ?? '—'}`}
-              tone="positive"
-            />
-            <MetricTile
-              label="Active Wait-Time Model R²"
-              value={activeWait?.r2?.toFixed(4) ?? '—'}
-              meta={`${activeWait?.model_name ?? ''} · RMSE ${activeWait?.rmse ?? '—'} min`}
-              tone="positive"
-            />
-            <MetricTile
-              label="Sentiment NLP Accuracy"
-              value={activeNlp?.accuracy ? `${(activeNlp.accuracy * 100).toFixed(1)}%` : '—'}
-              meta={`Macro F1: ${activeNlp?.f1_score?.toFixed(3) ?? '—'} (held-out 20% test)`}
-            />
-            <MetricTile
-              label="Training Corpus Volume"
-              value={data.datasetStats.visits.toLocaleString()}
-              meta={`${data.datasetStats.branches} branches · ${data.datasetStats.feedback} reviews · Seed ${data.datasetStats.seed}`}
-            />
+          <motion.div
+            variants={staggerContainer}
+            initial="hidden"
+            animate="visible"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+          >
+            <motion.div variants={staggerItem}>
+              <MetricTile
+                label="Active Footfall Model R²"
+                value={
+                  activeFootfall?.r2 !== undefined && activeFootfall?.r2 !== null ? (
+                    <AnimatedNumber value={activeFootfall.r2} decimals={4} locale={false} />
+                  ) : (
+                    '—'
+                  )
+                }
+                meta={`${activeFootfall?.model_name ?? ''} · MAE ${activeFootfall?.mae ?? '—'}`}
+                tone="positive"
+              />
+            </motion.div>
+            <motion.div variants={staggerItem}>
+              <MetricTile
+                label="Active Wait-Time Model R²"
+                value={
+                  activeWait?.r2 !== undefined && activeWait?.r2 !== null ? (
+                    <AnimatedNumber value={activeWait.r2} decimals={4} locale={false} />
+                  ) : (
+                    '—'
+                  )
+                }
+                meta={`${activeWait?.model_name ?? ''} · RMSE ${activeWait?.rmse ?? '—'} min`}
+                tone="positive"
+              />
+            </motion.div>
+            <motion.div variants={staggerItem}>
+              <MetricTile
+                label="Sentiment NLP Accuracy"
+                value={
+                  activeNlp?.accuracy ? (
+                    <AnimatedNumber value={activeNlp.accuracy * 100} decimals={1} suffix="%" />
+                  ) : (
+                    '—'
+                  )
+                }
+                meta={`Macro F1: ${activeNlp?.f1_score?.toFixed(3) ?? '—'} (held-out 20% test)`}
+              />
+            </motion.div>
+            <motion.div variants={staggerItem}>
+              <MetricTile
+                label="Training Corpus Volume"
+                value={<AnimatedNumber value={data.datasetStats.visits} />}
+                meta={`${data.datasetStats.branches} branches · ${data.datasetStats.feedback} reviews · Seed ${data.datasetStats.seed}`}
+              />
+            </motion.div>
+          </motion.div>
+
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <span className="text-xs font-medium text-slate-600">Benchmark View</span>
+            <div
+              role="group"
+              aria-label="Benchmark task filter"
+              className="inline-flex p-0.5 bg-slate-100 rounded-md border border-slate-200"
+            >
+              {[
+                { id: 'all', label: 'All Tasks' },
+                { id: 'footfall', label: 'Footfall Regression' },
+                { id: 'waiting_time', label: 'Wait-Time Regression' },
+              ].map((tab) => {
+                const active = taskFocus === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setTaskFocus(tab.id as typeof taskFocus)}
+                    className={`relative px-3 py-1.5 text-xs font-medium rounded transition-colors ${
+                      active ? 'text-slate-900' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="model-task-pill"
+                        transition={springs.snappy}
+                        className="absolute inset-0 bg-white rounded shadow-xs border border-slate-200/80"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className="relative z-10">{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className={`grid grid-cols-1 ${taskFocus === 'all' ? 'lg:grid-cols-2' : ''} gap-6`}>
+            {(taskFocus === 'all' || taskFocus === 'footfall') && (
             <SectionPanel
               title="Footfall Regression: Baseline vs Advanced Models"
               subtitle={footfallMetrics[0]?.split_strategy ?? 'Time-based split'}
@@ -264,7 +348,9 @@ export function ModelPerformance({ user }: { user: AuthUser }) {
                 </table>
               </div>
             </SectionPanel>
+            )}
 
+            {(taskFocus === 'all' || taskFocus === 'waiting_time') && (
             <SectionPanel
               title="Waiting Time Regression: Baseline vs Advanced Models"
               subtitle={waitMetrics[0]?.split_strategy ?? 'Time-based split'}
@@ -319,6 +405,7 @@ export function ModelPerformance({ user }: { user: AuthUser }) {
                 </table>
               </div>
             </SectionPanel>
+            )}
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

@@ -11,17 +11,21 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { motion } from 'motion/react';
 import { api } from '../services/api';
 import { SERVICE_CATEGORIES } from '../types/banking';
 import type { BranchRecord, ServiceCategory } from '../types/banking';
 import {
+  AnimatedNumber,
   ErrorBanner,
-  LoadingBlock,
   MetricTile,
   PageHeader,
   SectionPanel,
   SemanticText,
+  SkeletonCard,
+  SkeletonChart,
 } from '../components/ui';
+import { springs, staggerContainer, staggerItem } from '../lib/motion';
 
 export function WaitingTimePrediction({
   branches,
@@ -288,22 +292,37 @@ export function WaitingTimePrediction({
             )}
           </div>
 
-          <div>
-            <label htmlFor="wt-hour" className="block text-xs font-medium text-slate-600 mb-1">
-              Time of Day
-            </label>
-            <select
-              id="wt-hour"
-              value={hour}
-              onChange={(e) => setHour(Number(e.target.value))}
-              className="w-full h-9 px-2.5 text-sm font-mono bg-white border border-slate-300 rounded-md"
+          <div className="lg:col-span-2">
+            <span className="block text-xs font-medium text-slate-600 mb-1">Time of Day</span>
+            <div
+              role="group"
+              aria-label="Time of day"
+              className="flex h-9 p-0.5 bg-slate-100 rounded-md border border-slate-200 overflow-x-auto"
             >
-              {[9, 10, 11, 12, 13, 14, 15, 16].map((h) => (
-                <option key={h} value={h}>
-                  {String(h).padStart(2, '0')}:00
-                </option>
-              ))}
-            </select>
+              {[9, 10, 11, 12, 13, 14, 15, 16].map((h) => {
+                const active = hour === h;
+                return (
+                  <button
+                    key={h}
+                    type="button"
+                    onClick={() => setHour(h)}
+                    className={`relative flex-1 min-w-[44px] text-xs font-mono font-medium rounded px-1.5 transition-colors ${
+                      active ? 'text-slate-900' : 'text-slate-500 hover:text-slate-900'
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="wait-hour-pill"
+                        transition={springs.snappy}
+                        className="absolute inset-0 bg-white rounded shadow-xs border border-slate-200/80"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className="relative z-10">{String(h).padStart(2, '0')}:00</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div>
@@ -392,51 +411,76 @@ export function WaitingTimePrediction({
       {error && <ErrorBanner message={error} onRetry={handleManualRecalculate} />}
 
       {loading && !data ? (
-        <LoadingBlock rows={5} />
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {Array.from({ length: 4 }).map((_, idx) => (
+              <SkeletonCard key={idx} />
+            ))}
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <SkeletonChart />
+            <SkeletonChart />
+          </div>
+        </div>
       ) : data ? (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <MetricTile
-              label="Predicted Waiting Time"
-              value={`${data.prediction.predictedWaitMinutes} min`}
-              meta={`Estimated range: ${data.prediction.lowerBound}–${data.prediction.upperBound} min`}
-              tone={
-                data.prediction.waitCategory === 'Critical'
-                  ? 'critical'
-                  : data.prediction.waitCategory === 'Long'
-                  ? 'warning'
-                  : data.prediction.waitCategory === 'Moderate'
-                  ? 'default'
-                  : 'positive'
-              }
-            />
-            <MetricTile
-              label="Waiting-Time Category"
-              value={`${data.prediction.waitCategory} wait`}
-              meta="Short <10m · Moderate 10–19m · Long 20–31m · Critical ≥32m"
-              tone={
-                data.prediction.waitCategory === 'Critical'
-                  ? 'critical'
-                  : data.prediction.waitCategory === 'Long'
-                  ? 'warning'
-                  : 'positive'
-              }
-            />
-            <MetricTile
-              label="Measured Historical Average"
-              value={`${data.prediction.historicalAvgWait} min`}
-              meta={`Measured baseline for ${data.inputs.serviceCategory}`}
-            />
-            <MetricTile
-              label="Active Wait-Time Model"
-              value={data.prediction.modelName.replace(' Regressor', '')}
-              meta={
-                data.prediction.modelProvenance
-                  ? `${data.prediction.modelProvenance.source === 'python_sklearn_artifact' ? 'Scikit-learn Artifact' : data.prediction.modelProvenance.source === 'external_fastapi_service' ? 'FastAPI Scikit-learn' : 'Saved Trained Artifact'} · Pure ML Inference`
-                  : 'Trained on time-split visit records'
-              }
-            />
-          </div>
+          <motion.div
+            variants={staggerContainer}
+            initial="hidden"
+            animate="visible"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+          >
+            <motion.div variants={staggerItem}>
+              <MetricTile
+                label="Predicted Waiting Time"
+                value={
+                  <AnimatedNumber value={data.prediction.predictedWaitMinutes} decimals={1} suffix=" min" />
+                }
+                meta={`Estimated range: ${data.prediction.lowerBound}–${data.prediction.upperBound} min`}
+                tone={
+                  data.prediction.waitCategory === 'Critical'
+                    ? 'critical'
+                    : data.prediction.waitCategory === 'Long'
+                    ? 'warning'
+                    : data.prediction.waitCategory === 'Moderate'
+                    ? 'default'
+                    : 'positive'
+                }
+              />
+            </motion.div>
+            <motion.div variants={staggerItem}>
+              <MetricTile
+                label="Waiting-Time Category"
+                value={`${data.prediction.waitCategory} wait`}
+                meta="Short <10m · Moderate 10–19m · Long 20–31m · Critical ≥32m"
+                tone={
+                  data.prediction.waitCategory === 'Critical'
+                    ? 'critical'
+                    : data.prediction.waitCategory === 'Long'
+                    ? 'warning'
+                    : 'positive'
+                }
+              />
+            </motion.div>
+            <motion.div variants={staggerItem}>
+              <MetricTile
+                label="Measured Historical Average"
+                value={<AnimatedNumber value={data.prediction.historicalAvgWait} decimals={1} suffix=" min" />}
+                meta={`Measured baseline for ${data.inputs.serviceCategory}`}
+              />
+            </motion.div>
+            <motion.div variants={staggerItem}>
+              <MetricTile
+                label="Active Wait-Time Model"
+                value={data.prediction.modelName.replace(' Regressor', '')}
+                meta={
+                  data.prediction.modelProvenance
+                    ? `${data.prediction.modelProvenance.source === 'python_sklearn_artifact' ? 'Scikit-learn Artifact' : data.prediction.modelProvenance.source === 'external_fastapi_service' ? 'FastAPI Scikit-learn' : 'Saved Trained Artifact'} · Pure ML Inference`
+                    : 'Trained on time-split visit records'
+                }
+              />
+            </motion.div>
+          </motion.div>
 
           {data.prediction.modelProvenance && (
             <div className="bg-white border border-slate-200 rounded-lg px-4 py-3 text-xs text-slate-600 flex flex-wrap items-center justify-between gap-2">

@@ -12,17 +12,21 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { motion } from 'motion/react';
 import { api } from '../services/api';
 import type { BranchRecord } from '../types/banking';
 import {
+  AnimatedNumber,
   ErrorBanner,
   getTomorrowIso,
-  LoadingBlock,
   MetricTile,
   PageHeader,
   SectionPanel,
   SemanticText,
+  SkeletonCard,
+  SkeletonChart,
 } from '../components/ui';
+import { springs, staggerContainer, staggerItem } from '../lib/motion';
 
 export function FootfallPrediction({
   branches,
@@ -124,16 +128,40 @@ export function FootfallPrediction({
             />
           </div>
 
-          <div className="flex items-center h-9">
-            <label className="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={isHoliday}
-                onChange={(e) => setIsHoliday(e.target.checked)}
-                className="rounded border-slate-300 text-blue-700"
-              />
-              <span>Treat date as bank/regional holiday</span>
-            </label>
+          <div>
+            <span className="block text-xs font-medium text-slate-600 mb-1">Day Type</span>
+            <div
+              role="group"
+              aria-label="Day type selection"
+              className="inline-flex h-9 w-full p-0.5 bg-slate-100 rounded-md border border-slate-200"
+            >
+              {[
+                { label: 'Standard Day', value: false },
+                { label: 'Bank Holiday', value: true },
+              ].map((opt) => {
+                const active = isHoliday === opt.value;
+                return (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    onClick={() => setIsHoliday(opt.value)}
+                    className={`relative flex-1 text-xs font-medium rounded px-2 transition-colors ${
+                      active ? 'text-slate-900' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="footfall-daytype-pill"
+                        transition={springs.snappy}
+                        className="absolute inset-0 bg-white rounded shadow-xs border border-slate-200/80"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className="relative z-10">{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="text-right">
@@ -151,42 +179,69 @@ export function FootfallPrediction({
       {error && <ErrorBanner message={error} onRetry={loadPrediction} />}
 
       {loading && !data ? (
-        <LoadingBlock rows={5} />
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {Array.from({ length: 4 }).map((_, idx) => (
+              <SkeletonCard key={idx} />
+            ))}
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-7">
+              <SkeletonChart heightClass="h-80" />
+            </div>
+            <div className="lg:col-span-5">
+              <SkeletonChart heightClass="h-80" />
+            </div>
+          </div>
+        </div>
       ) : data ? (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <MetricTile
-              label="Predicted Daily Customers"
-              value={data.forecast.totalExpectedCustomers}
-              meta={`${data.branchName} · ${data.forecast.targetDate}`}
-            />
-            <MetricTile
-              label="Expected Traffic Level"
-              value={data.forecast.dailyTrafficCategory}
-              meta="Based on daily branch throughput bands"
-              tone={
-                data.forecast.dailyTrafficCategory === 'Critical'
-                  ? 'critical'
-                  : data.forecast.dailyTrafficCategory === 'High'
-                  ? 'warning'
-                  : 'positive'
-              }
-            />
-            <MetricTile
-              label="Predicted Peak Hours"
-              value={data.forecast.peakHours.length > 0 ? data.forecast.peakHours.join(', ') : 'None'}
-              meta="Hours exceeding 86% of daily maximum"
-            />
-            <MetricTile
-              label="Active Forecasting Model"
-              value={data.forecast.modelName.replace(' Regressor', '')}
-              meta={
-                data.forecast.modelProvenance
-                  ? `${data.forecast.modelProvenance.source === 'python_sklearn_artifact' ? 'Scikit-learn Artifact' : data.forecast.modelProvenance.source === 'external_fastapi_service' ? 'FastAPI Scikit-learn' : 'Saved Trained Artifact'} · Pure ML Inference`
-                  : 'Selected automatically via held-out R²'
-              }
-            />
-          </div>
+          <motion.div
+            variants={staggerContainer}
+            initial="hidden"
+            animate="visible"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+          >
+            <motion.div variants={staggerItem}>
+              <MetricTile
+                label="Predicted Daily Customers"
+                value={<AnimatedNumber value={data.forecast.totalExpectedCustomers} />}
+                meta={`${data.branchName} · ${data.forecast.targetDate}`}
+              />
+            </motion.div>
+            <motion.div variants={staggerItem}>
+              <MetricTile
+                label="Expected Traffic Level"
+                value={data.forecast.dailyTrafficCategory}
+                meta="Based on daily branch throughput bands"
+                tone={
+                  data.forecast.dailyTrafficCategory === 'Critical'
+                    ? 'critical'
+                    : data.forecast.dailyTrafficCategory === 'High'
+                    ? 'warning'
+                    : 'positive'
+                }
+              />
+            </motion.div>
+            <motion.div variants={staggerItem}>
+              <MetricTile
+                label="Predicted Peak Hours"
+                value={data.forecast.peakHours.length > 0 ? data.forecast.peakHours.join(', ') : 'None'}
+                meta="Hours exceeding 86% of daily maximum"
+              />
+            </motion.div>
+            <motion.div variants={staggerItem}>
+              <MetricTile
+                label="Active Forecasting Model"
+                value={data.forecast.modelName.replace(' Regressor', '')}
+                meta={
+                  data.forecast.modelProvenance
+                    ? `${data.forecast.modelProvenance.source === 'python_sklearn_artifact' ? 'Scikit-learn Artifact' : data.forecast.modelProvenance.source === 'external_fastapi_service' ? 'FastAPI Scikit-learn' : 'Saved Trained Artifact'} · Pure ML Inference`
+                    : 'Selected automatically via held-out R²'
+                }
+              />
+            </motion.div>
+          </motion.div>
 
           {data.forecast.modelProvenance && (
             <div className="bg-white border border-slate-200 rounded-lg px-4 py-3 text-xs text-slate-600 flex flex-wrap items-center justify-between gap-2">

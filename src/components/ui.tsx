@@ -1,5 +1,11 @@
 import React from 'react';
 import { AlertCircle, RefreshCw } from 'lucide-react';
+import { AnimatedNumber } from './ui/AnimatedNumber';
+import { MotionCard } from './ui/MotionCard';
+
+export { AnimatedNumber } from './ui/AnimatedNumber';
+export { MotionCard } from './ui/MotionCard';
+export { SkeletonCard, SkeletonChart } from './ui/Skeleton';
 
 export function PageHeader({
   title,
@@ -33,7 +39,7 @@ export function MetricTile({
   tone = 'default',
 }: {
   label: string;
-  value: string | number;
+  value: React.ReactNode;
   meta?: string;
   tone?: 'default' | 'positive' | 'warning' | 'critical';
 }) {
@@ -47,13 +53,13 @@ export function MetricTile({
       : 'text-slate-900';
 
   return (
-    <div className="bg-white border border-slate-200 rounded-lg px-4 py-3.5">
+    <MotionCard className="px-4 py-3.5">
       <div className="text-xs font-medium text-slate-500">{label}</div>
       <div className={`mt-1.5 text-2xl font-semibold font-mono tabular-nums ${valueToneClass}`}>
-        {value}
+        {typeof value === 'number' ? <AnimatedNumber value={value} /> : value}
       </div>
       {meta && <div className="mt-1 text-xs text-slate-500 truncate">{meta}</div>}
-    </div>
+    </MotionCard>
   );
 }
 
@@ -71,7 +77,7 @@ export function SectionPanel({
   className?: string;
 }) {
   return (
-    <section className={`bg-white border border-slate-200 rounded-lg ${className}`}>
+    <section className={`bg-white/95 backdrop-blur-sm border border-slate-200/90 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${className}`}>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between px-5 py-4 border-b border-slate-200">
         <div>
           <h2 className="text-base font-semibold text-slate-900">{title}</h2>
@@ -155,7 +161,7 @@ export function LoadingBlock({ rows = 4 }: { rows?: number }) {
   return (
     <div className="space-y-3 py-4" role="status" aria-label="Loading data">
       {Array.from({ length: rows }).map((_, idx) => (
-        <div key={idx} className="h-10 bg-slate-100 rounded animate-pulse" />
+        <div key={idx} className="h-10 rounded-md shimmer" />
       ))}
     </div>
   );

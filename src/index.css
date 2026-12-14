@@ -6,6 +6,27 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
+@keyframes shimmer-sweep {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@utility shimmer {
+  background: linear-gradient(
+    90deg,
+    rgb(241 245 249 / 0.9) 0%,
+    rgb(226 232 240 / 0.85) 40%,
+    rgb(248 250 252 / 0.95) 55%,
+    rgb(241 245 249 / 0.9) 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer-sweep 1.6s ease-in-out infinite;
+}
+
 @layer base {
   html {
     font-family: var(--font-sans);

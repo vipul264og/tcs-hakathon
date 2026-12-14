@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Bar,
   BarChart,
@@ -14,11 +15,13 @@ import type { BranchRecord } from '../types/banking';
 import {
   EmptyState,
   ErrorBanner,
-  LoadingBlock,
   PageHeader,
   SectionPanel,
   SemanticText,
+  SkeletonCard,
+  SkeletonChart,
 } from '../components/ui';
+import { springs } from '../lib/motion';
 
 export function BottleneckDetection({ branches }: { branches: BranchRecord[] }) {
   const [branchId, setBranchId] = useState('ALL');
@@ -68,7 +71,13 @@ export function BottleneckDetection({ branches }: { branches: BranchRecord[] }) 
       {error && <ErrorBanner message={error} onRetry={loadBottlenecks} />}
 
       {loading && !data ? (
-        <LoadingBlock rows={5} />
+        <div className="space-y-6">
+          <SkeletonChart />
+          <div className="space-y-3">
+            <SkeletonCard lines={3} />
+            <SkeletonCard lines={3} />
+          </div>
+        </div>
       ) : data ? (
         <>
           <SectionPanel
@@ -118,35 +127,53 @@ export function BottleneckDetection({ branches }: { branches: BranchRecord[] }) 
               />
             ) : (
               <div className="divide-y divide-slate-200">
-                {data.bottlenecks.map((bn) => (
-                  <div key={bn.id} className="py-4 first:pt-0 last:pb-0">
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                      <div>
-                        <h3 className="text-sm font-semibold text-slate-900">
-                          {bn.serviceCategory} — {bn.branchName}
-                        </h3>
-                        <div className="text-xs text-slate-500 font-mono mt-0.5">
-                          <span>{bn.branchId}</span>
-                          <span className="mx-1.5">·</span>
-                          <span>Avg Wait: {bn.avgWaitTime}m</span>
-                          <span className="mx-1.5">·</span>
-                          <span>Network Mean: {bn.networkServiceAvgWait}m</span>
-                          <span className="mx-1.5">·</span>
-                          <span>Z-Score: {bn.waitZScore}</span>
-                          <span className="mx-1.5">·</span>
-                          <span>Peak Delay: {bn.peakDelayHour}</span>
+                <AnimatePresence initial={false}>
+                  {data.bottlenecks.map((bn) => (
+                    <motion.div
+                      key={bn.id}
+                      layout
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      transition={springs.snappy}
+                      className="py-4 first:pt-0 last:pb-0"
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                        <div>
+                          <h3 className="text-sm font-semibold text-slate-900">
+                            {bn.serviceCategory} — {bn.branchName}
+                          </h3>
+                          <div className="text-xs text-slate-500 font-mono mt-0.5">
+                            <span>{bn.branchId}</span>
+                            <span className="mx-1.5">·</span>
+                            <span>Avg Wait: {bn.avgWaitTime}m</span>
+                            <span className="mx-1.5">·</span>
+                            <span>Network Mean: {bn.networkServiceAvgWait}m</span>
+                            <span className="mx-1.5">·</span>
+                            <span>Z-Score: {bn.waitZScore}</span>
+                            <span className="mx-1.5">·</span>
+                            <span>Peak Delay: {bn.peakDelayHour}</span>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-4 shrink-0">
+                          <div className="text-right text-xs font-mono text-slate-600">
+                            Queue {bn.currentQueueLength} / Staff {bn.assignedStaff}
+                          </div>
+                          <div className="inline-flex items-center gap-2">
+                            {bn.severity === 'Critical' && (
+                              <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
+                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
+                                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-600" />
+                              </span>
+                            )}
+                            <SemanticText level={bn.severity} label={`${bn.severity} Severity`} />
+                          </div>
                         </div>
                       </div>
-                      <div className="flex items-center gap-4 shrink-0">
-                        <div className="text-right text-xs font-mono text-slate-600">
-                          Queue {bn.currentQueueLength} / Staff {bn.assignedStaff}
-                        </div>
-                        <SemanticText level={bn.severity} label={`${bn.severity} Severity`} />
-                      </div>
-                    </div>
-                    <p className="text-xs text-slate-600 mt-2 leading-relaxed">{bn.explanation}</p>
-                  </div>
-                ))}
+                      <p className="text-xs text-slate-600 mt-2 leading-relaxed">{bn.explanation}</p>
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
               </div>
             )}
           </SectionPanel>

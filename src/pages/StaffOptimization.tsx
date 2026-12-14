@@ -9,17 +9,21 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { motion } from 'motion/react';
 import { api } from '../services/api';
 import type { AuthUser, BranchRecord, StaffAvailability } from '../types/banking';
 import {
+  AnimatedNumber,
   ErrorBanner,
   getTomorrowIso,
-  LoadingBlock,
   MetricTile,
   PageHeader,
   SectionPanel,
   SemanticText,
+  SkeletonCard,
+  SkeletonChart,
 } from '../components/ui';
+import { springs, staggerContainer, staggerItem } from '../lib/motion';
 
 export function StaffOptimization({
   user,
@@ -137,33 +141,53 @@ export function StaffOptimization({
       {error && <ErrorBanner message={error} onRetry={loadOptimization} />}
 
       {loading && !data ? (
-        <LoadingBlock rows={5} />
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {Array.from({ length: 4 }).map((_, idx) => (
+              <SkeletonCard key={idx} />
+            ))}
+          </div>
+          <SkeletonChart />
+        </div>
       ) : data ? (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <MetricTile
-              label="Branches with Shortage"
-              value={data.summary.branchesWithShortage}
-              meta={`Total shortage: ${data.summary.totalStaffShortage} staff`}
-              tone={data.summary.branchesWithShortage > 0 ? 'critical' : 'positive'}
-            />
-            <MetricTile
-              label="Branches with Surplus"
-              value={data.summary.branchesWithSurplus}
-              meta={`Reallocatable pool: ${data.summary.totalStaffSurplus} staff`}
-            />
-            <MetricTile
-              label="Network Avg Peak Utilization"
-              value={`${data.summary.avgUtilizationPct}%`}
-              meta="Target operating range: 70%–85%"
-              tone={data.summary.avgUtilizationPct > 90 ? 'warning' : 'positive'}
-            />
-            <MetricTile
-              label="Planning Target Date"
-              value={data.targetDate}
-              meta="Advisory plan — no auto-scheduling"
-            />
-          </div>
+          <motion.div
+            variants={staggerContainer}
+            initial="hidden"
+            animate="visible"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+          >
+            <motion.div variants={staggerItem}>
+              <MetricTile
+                label="Branches with Shortage"
+                value={<AnimatedNumber value={data.summary.branchesWithShortage} />}
+                meta={`Total shortage: ${data.summary.totalStaffShortage} staff`}
+                tone={data.summary.branchesWithShortage > 0 ? 'critical' : 'positive'}
+              />
+            </motion.div>
+            <motion.div variants={staggerItem}>
+              <MetricTile
+                label="Branches with Surplus"
+                value={<AnimatedNumber value={data.summary.branchesWithSurplus} />}
+                meta={`Reallocatable pool: ${data.summary.totalStaffSurplus} staff`}
+              />
+            </motion.div>
+            <motion.div variants={staggerItem}>
+              <MetricTile
+                label="Network Avg Peak Utilization"
+                value={<AnimatedNumber value={data.summary.avgUtilizationPct} suffix="%" />}
+                meta="Target operating range: 70%–85%"
+                tone={data.summary.avgUtilizationPct > 90 ? 'warning' : 'positive'}
+              />
+            </motion.div>
+            <motion.div variants={staggerItem}>
+              <MetricTile
+                label="Planning Target Date"
+                value={data.targetDate}
+                meta="Advisory plan — no auto-scheduling"
+              />
+            </motion.div>
+          </motion.div>
 
           <SectionPanel
             title="Current Available vs Recommended Staff by Branch"
@@ -246,8 +270,22 @@ export function StaffOptimization({
                           ? `+${Math.abs(b.staffGap)}`
                           : '0'}
                       </td>
-                      <td className="py-3 px-2 text-right font-mono tabular-nums text-slate-700">
-                        {b.utilizationPct}%
+                      <td className="py-3 px-2 text-right font-mono tabular-nums text-slate-700 min-w-[100px]">
+                        <div>{b.utilizationPct}%</div>
+                        <div className="mt-1 h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                          <motion.div
+                            initial={{ width: 0 }}
+                            animate={{ width: `${Math.min(100, b.utilizationPct)}%` }}
+                            transition={springs.gentle}
+                            className={`h-full rounded-full ${
+                              b.utilizationPct >= 95
+                                ? 'bg-red-500'
+                                : b.utilizationPct >= 80
+                                ? 'bg-amber-500'
+                                : 'bg-blue-600'
+                            }`}
+                          />
+                        </div>
                       </td>
                       <td className="py-3 px-2 font-mono text-slate-600 whitespace-nowrap">
                         {b.peakHours.join(', ') || 'No peak spike'}

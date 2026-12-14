@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
   Activity,
   AlertTriangle,
@@ -31,6 +32,7 @@ import { AlertsPage } from './pages/AlertsPage';
 import { ModelPerformance } from './pages/ModelPerformance';
 import { SettingsPage } from './pages/SettingsPage';
 import { ErrorBanner, LoadingBlock } from './components/ui';
+import { pageTransition, springs } from './lib/motion';
 
 type NavPage =
   | 'overview'
@@ -119,7 +121,8 @@ export default function App() {
   const currentNavLabel = NAV_ITEMS.find((n) => n.id === activePage)?.label ?? 'Overview Dashboard';
 
   return (
-    <div className="min-h-screen flex bg-slate-50 text-slate-900">
+    <MotionConfig reducedMotion="user">
+      <div className="min-h-screen flex bg-slate-50 text-slate-900">
       {/* Mobile Sidebar Backdrop */}
       {mobileMenuOpen && (
         <div
@@ -161,18 +164,26 @@ export default function App() {
                 key={item.id}
                 type="button"
                 onClick={() => handleSelectNav(item.id)}
-                className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 text-sm rounded-md transition-colors text-left whitespace-nowrap ${
+                className={`relative w-full flex items-center justify-between gap-2.5 px-3 py-2 text-sm rounded-md transition-colors text-left whitespace-nowrap ${
                   isActive
-                    ? 'bg-blue-700 text-white font-medium'
-                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                    ? 'text-white font-medium'
+                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
                 }`}
               >
-                <span className="flex items-center gap-2.5 min-w-0">
+                {isActive && (
+                  <motion.span
+                    layoutId="sidebar-active-pill"
+                    transition={springs.snappy}
+                    className="absolute inset-0 rounded-md bg-blue-700 shadow-[0_1px_8px_rgba(29,78,216,0.45)]"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="relative z-10 flex items-center gap-2.5 min-w-0">
                   <Icon className="w-4 h-4 shrink-0 opacity-85" />
                   <span className="truncate">{item.label}</span>
                 </span>
                 {item.id === 'alerts' && unreadAlerts > 0 && (
-                  <span className="font-mono text-xs font-semibold text-amber-300 tabular-nums">
+                  <span className="relative z-10 font-mono text-xs font-semibold text-amber-300 tabular-nums">
                     {unreadAlerts}
                   </span>
                 )}
@@ -253,75 +264,84 @@ export default function App() {
               onRetry={bootstrapSession}
             />
           ) : (
-            <>
-              {activePage === 'overview' && (
-                <OverviewDashboard
-                  branches={branches}
-                  defaultBranchId={user.assignedBranchId}
-                />
-              )}
-              {activePage === 'branches' && (
-                <BranchManagement
-                  user={user}
-                  branches={branches}
-                  onBranchesChanged={loadCoreData}
-                />
-              )}
-              {activePage === 'footfall' && (
-                <FootfallPrediction
-                  branches={branches}
-                  defaultBranchId={user.assignedBranchId}
-                />
-              )}
-              {activePage === 'waiting-time' && (
-                <WaitingTimePrediction
-                  branches={branches}
-                  defaultBranchId={user.assignedBranchId}
-                />
-              )}
-              {activePage === 'staff' && (
-                <StaffOptimization user={user} branches={branches} />
-              )}
-              {activePage === 'bottlenecks' && <BottleneckDetection branches={branches} />}
-              {activePage === 'redirection' && (
-                <CustomerRedirection
-                  branches={branches}
-                  defaultBranchId={user.assignedBranchId}
-                />
-              )}
-              {activePage === 'feedback' && (
-                <CustomerFeedback
-                  branches={branches}
-                  defaultBranchId={user.assignedBranchId}
-                  onAlertCreated={() => loadCoreData().catch(() => {})}
-                />
-              )}
-              {activePage === 'recommendations' && (
-                <RecommendationsCenter
-                  user={user}
-                  branches={branches}
-                  onUpdated={() => loadCoreData().catch(() => {})}
-                />
-              )}
-              {activePage === 'alerts' && (
-                <AlertsPage
-                  branches={branches}
-                  onAlertsChanged={setUnreadAlerts}
-                />
-              )}
-              {activePage === 'models' && <ModelPerformance user={user} />}
-              {activePage === 'settings' && (
-                <SettingsPage
-                  user={user}
-                  branches={branches}
-                  onSessionChange={handleSessionChange}
-                  onDatasetRegenerated={loadCoreData}
-                />
-              )}
-            </>
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={activePage}
+                variants={pageTransition}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+              >
+                {activePage === 'overview' && (
+                  <OverviewDashboard
+                    branches={branches}
+                    defaultBranchId={user.assignedBranchId}
+                  />
+                )}
+                {activePage === 'branches' && (
+                  <BranchManagement
+                    user={user}
+                    branches={branches}
+                    onBranchesChanged={loadCoreData}
+                  />
+                )}
+                {activePage === 'footfall' && (
+                  <FootfallPrediction
+                    branches={branches}
+                    defaultBranchId={user.assignedBranchId}
+                  />
+                )}
+                {activePage === 'waiting-time' && (
+                  <WaitingTimePrediction
+                    branches={branches}
+                    defaultBranchId={user.assignedBranchId}
+                  />
+                )}
+                {activePage === 'staff' && (
+                  <StaffOptimization user={user} branches={branches} />
+                )}
+                {activePage === 'bottlenecks' && <BottleneckDetection branches={branches} />}
+                {activePage === 'redirection' && (
+                  <CustomerRedirection
+                    branches={branches}
+                    defaultBranchId={user.assignedBranchId}
+                  />
+                )}
+                {activePage === 'feedback' && (
+                  <CustomerFeedback
+                    branches={branches}
+                    defaultBranchId={user.assignedBranchId}
+                    onAlertCreated={() => loadCoreData().catch(() => {})}
+                  />
+                )}
+                {activePage === 'recommendations' && (
+                  <RecommendationsCenter
+                    user={user}
+                    branches={branches}
+                    onUpdated={() => loadCoreData().catch(() => {})}
+                  />
+                )}
+                {activePage === 'alerts' && (
+                  <AlertsPage
+                    branches={branches}
+                    onAlertsChanged={setUnreadAlerts}
+                  />
+                )}
+                {activePage === 'models' && <ModelPerformance user={user} />}
+                {activePage === 'settings' && (
+                  <SettingsPage
+                    user={user}
+                    branches={branches}
+                    onSessionChange={handleSessionChange}
+                    onDatasetRegenerated={loadCoreData}
+                  />
+                )}
+              </motion.div>
+            </AnimatePresence>
           )}
         </main>
       </div>
     </div>
+    </MotionConfig>
   );
 }

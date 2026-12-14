@@ -13,17 +13,20 @@ import {
   YAxis,
 } from 'recharts';
 import { Send } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { api } from '../services/api';
 import { SERVICE_CATEGORIES } from '../types/banking';
 import type { BranchRecord, ServiceCategory } from '../types/banking';
 import {
   EmptyState,
   ErrorBanner,
-  LoadingBlock,
   PageHeader,
   SectionPanel,
   SemanticText,
+  SkeletonCard,
+  SkeletonChart,
 } from '../components/ui';
+import { springs } from '../lib/motion';
 
 const SENTIMENT_COLORS: Record<string, string> = {
   Positive: '#16a34a',
@@ -251,20 +254,29 @@ export function CustomerFeedback({
       {/* Filters */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg">
-          {['ALL', 'Positive', 'Neutral', 'Negative'].map((s) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => setSentimentFilter(s)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-                sentimentFilter === s
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              {s === 'ALL' ? 'All Sentiments' : s}
-            </button>
-          ))}
+          {['ALL', 'Positive', 'Neutral', 'Negative'].map((s) => {
+            const active = sentimentFilter === s;
+            return (
+              <button
+                key={s}
+                type="button"
+                onClick={() => setSentimentFilter(s)}
+                className={`relative px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                  active ? 'text-slate-900' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="feedback-sentiment-pill"
+                    transition={springs.snappy}
+                    className="absolute inset-0 bg-white rounded-md shadow-sm"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="relative z-10">{s === 'ALL' ? 'All Sentiments' : s}</span>
+              </button>
+            );
+          })}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -308,7 +320,14 @@ export function CustomerFeedback({
       </div>
 
       {loading && !data ? (
-        <LoadingBlock rows={5} />
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <SkeletonChart heightClass="h-64" />
+            <SkeletonChart heightClass="h-64" />
+            <SkeletonChart heightClass="h-64" />
+          </div>
+          <SkeletonCard lines={4} />
+        </div>
       ) : data ? (
         <>
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -439,30 +458,40 @@ export function CustomerFeedback({
               />
             ) : (
               <div className="divide-y divide-slate-100 max-h-96 overflow-y-auto">
-                {data.entries.map((item) => (
-                  <div key={item.feedback_id} className="py-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                      <div>
-                        <span className="font-medium text-slate-800">{item.branch_name}</span>
-                        <span className="mx-1.5">·</span>
-                        <span>{item.service_category}</span>
-                        <span className="mx-1.5">·</span>
-                        <span className="font-mono">{item.feedback_date}</span>
+                <AnimatePresence mode="popLayout" initial={false}>
+                  {data.entries.map((item) => (
+                    <motion.div
+                      key={item.feedback_id}
+                      layout
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.98 }}
+                      transition={springs.snappy}
+                      className="py-3"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                        <div>
+                          <span className="font-medium text-slate-800">{item.branch_name}</span>
+                          <span className="mx-1.5">·</span>
+                          <span>{item.service_category}</span>
+                          <span className="mx-1.5">·</span>
+                          <span className="font-mono">{item.feedback_date}</span>
+                        </div>
+                        <div className="flex items-center gap-2 font-mono">
+                          <SemanticText level={item.sentiment_label} />
+                          <span className="text-slate-400">·</span>
+                          <span>{Math.round(item.sentiment_confidence * 100)}%</span>
+                          <span className="text-slate-400">·</span>
+                          <span>{item.satisfaction_score}/5</span>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-2 font-mono">
-                        <SemanticText level={item.sentiment_label} />
-                        <span className="text-slate-400">·</span>
-                        <span>{Math.round(item.sentiment_confidence * 100)}%</span>
-                        <span className="text-slate-400">·</span>
-                        <span>{item.satisfaction_score}/5</span>
+                      <p className="text-sm text-slate-800 mt-1">{item.feedback_text}</p>
+                      <div className="text-xs text-slate-500 mt-1">
+                        Topics: {item.detected_topics.join(' · ')}
                       </div>
-                    </div>
-                    <p className="text-sm text-slate-800 mt-1">{item.feedback_text}</p>
-                    <div className="text-xs text-slate-500 mt-1">
-                      Topics: {item.detected_topics.join(' · ')}
-                    </div>
-                  </div>
-                ))}
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
               </div>
             )}
           </SectionPanel>

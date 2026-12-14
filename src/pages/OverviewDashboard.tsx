@@ -14,17 +14,21 @@ import {
   YAxis,
 } from 'recharts';
 import { RefreshCw } from 'lucide-react';
+import { motion } from 'motion/react';
 import { api } from '../services/api';
 import { SERVICE_CATEGORIES } from '../types/banking';
 import type { BranchRecord, DashboardOverviewResponse } from '../types/banking';
 import {
+  AnimatedNumber,
   EmptyState,
   ErrorBanner,
-  LoadingBlock,
   MetricTile,
   PageHeader,
   SectionPanel,
+  SkeletonCard,
+  SkeletonChart,
 } from '../components/ui';
+import { staggerContainer, staggerItem } from '../lib/motion';
 
 export function OverviewDashboard({
   branches,
@@ -193,73 +197,118 @@ export function OverviewDashboard({
       {error && <ErrorBanner message={error} onRetry={loadData} />}
 
       {loading && !data ? (
-        <LoadingBlock rows={6} />
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+            {Array.from({ length: 9 }).map((_, idx) => (
+              <SkeletonCard key={idx} />
+            ))}
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <SkeletonChart />
+            <SkeletonChart />
+          </div>
+        </div>
       ) : data ? (
         <>
           {/* 9 Executive KPI Tiles */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-            <MetricTile
-              label="Total Branches"
-              value={data.kpis.totalBranches}
-              meta="Active monitored locations"
-            />
-            <MetricTile
-              label="Customers Served"
-              value={data.kpis.totalCustomersServed.toLocaleString()}
-              meta={`${data.filtersApplied.startDate} to ${data.filtersApplied.endDate}`}
-            />
-            <MetricTile
-              label="Expected Next-Day Footfall"
-              value={data.kpis.expectedDailyFootfall.toLocaleString()}
-              meta="ML forecast across scope"
-            />
-            <MetricTile
-              label="Average Waiting Time"
-              value={`${data.kpis.avgWaitingTime} min`}
-              meta="Measured visit average"
-              tone={
-                data.kpis.avgWaitingTime >= 24
-                  ? 'critical'
-                  : data.kpis.avgWaitingTime >= 15
-                  ? 'warning'
-                  : 'positive'
-              }
-            />
-            <MetricTile
-              label="Average Service Time"
-              value={`${data.kpis.avgServiceTime} min`}
-              meta="Counter handling duration"
-            />
-            <MetricTile
-              label="Staff Availability"
-              value={`${data.kpis.availableStaff} / ${data.kpis.totalStaff}`}
-              meta={`${Math.round((data.kpis.availableStaff / Math.max(1, data.kpis.totalStaff)) * 100)}% active on shift`}
-            />
-            <MetricTile
-              label="High-Traffic Branches"
-              value={data.kpis.highTrafficBranches}
-              meta="Predicted High or Critical load"
-              tone={data.kpis.highTrafficBranches >= 3 ? 'warning' : 'default'}
-            />
-            <MetricTile
-              label="Customer Satisfaction"
-              value={`${data.kpis.customerSatisfactionScore.toFixed(2)} / 5`}
-              meta="NLP-scored feedback average"
-              tone={
-                data.kpis.customerSatisfactionScore >= 3.8
-                  ? 'positive'
-                  : data.kpis.customerSatisfactionScore >= 3.0
-                  ? 'warning'
-                  : 'critical'
-              }
-            />
-            <MetricTile
-              label="Active Unread Alerts"
-              value={data.kpis.activeAlertsCount}
-              meta="Pending operational review"
-              tone={data.kpis.activeAlertsCount > 0 ? 'critical' : 'positive'}
-            />
-          </div>
+          <motion.div
+            variants={staggerContainer}
+            initial="hidden"
+            animate="visible"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4"
+          >
+            <motion.div variants={staggerItem}>
+              <MetricTile
+                label="Total Branches"
+                value={<AnimatedNumber value={data.kpis.totalBranches} />}
+                meta="Active monitored locations"
+              />
+            </motion.div>
+            <motion.div variants={staggerItem}>
+              <MetricTile
+                label="Customers Served"
+                value={<AnimatedNumber value={data.kpis.totalCustomersServed} />}
+                meta={`${data.filtersApplied.startDate} to ${data.filtersApplied.endDate}`}
+              />
+            </motion.div>
+            <motion.div variants={staggerItem}>
+              <MetricTile
+                label="Expected Next-Day Footfall"
+                value={<AnimatedNumber value={data.kpis.expectedDailyFootfall} />}
+                meta="ML forecast across scope"
+              />
+            </motion.div>
+            <motion.div variants={staggerItem}>
+              <MetricTile
+                label="Average Waiting Time"
+                value={<AnimatedNumber value={data.kpis.avgWaitingTime} decimals={1} suffix=" min" />}
+                meta="Measured visit average"
+                tone={
+                  data.kpis.avgWaitingTime >= 24
+                    ? 'critical'
+                    : data.kpis.avgWaitingTime >= 15
+                    ? 'warning'
+                    : 'positive'
+                }
+              />
+            </motion.div>
+            <motion.div variants={staggerItem}>
+              <MetricTile
+                label="Average Service Time"
+                value={<AnimatedNumber value={data.kpis.avgServiceTime} decimals={1} suffix=" min" />}
+                meta="Counter handling duration"
+              />
+            </motion.div>
+            <motion.div variants={staggerItem}>
+              <MetricTile
+                label="Staff Availability"
+                value={
+                  <>
+                    <AnimatedNumber value={data.kpis.availableStaff} />
+                    {' / '}
+                    <AnimatedNumber value={data.kpis.totalStaff} />
+                  </>
+                }
+                meta={`${Math.round((data.kpis.availableStaff / Math.max(1, data.kpis.totalStaff)) * 100)}% active on shift`}
+              />
+            </motion.div>
+            <motion.div variants={staggerItem}>
+              <MetricTile
+                label="High-Traffic Branches"
+                value={<AnimatedNumber value={data.kpis.highTrafficBranches} />}
+                meta="Predicted High or Critical load"
+                tone={data.kpis.highTrafficBranches >= 3 ? 'warning' : 'default'}
+              />
+            </motion.div>
+            <motion.div variants={staggerItem}>
+              <MetricTile
+                label="Customer Satisfaction"
+                value={
+                  <AnimatedNumber
+                    value={data.kpis.customerSatisfactionScore}
+                    decimals={2}
+                    suffix=" / 5"
+                  />
+                }
+                meta="NLP-scored feedback average"
+                tone={
+                  data.kpis.customerSatisfactionScore >= 3.8
+                    ? 'positive'
+                    : data.kpis.customerSatisfactionScore >= 3.0
+                    ? 'warning'
+                    : 'critical'
+                }
+              />
+            </motion.div>
+            <motion.div variants={staggerItem}>
+              <MetricTile
+                label="Active Unread Alerts"
+                value={<AnimatedNumber value={data.kpis.activeAlertsCount} />}
+                meta="Pending operational review"
+                tone={data.kpis.activeAlertsCount > 0 ? 'critical' : 'positive'}
+              />
+            </motion.div>
+          </motion.div>
 
           {data.kpis.totalCustomersServed === 0 ? (
             <EmptyState

@@ -9,18 +9,22 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { motion } from 'motion/react';
 import { api } from '../services/api';
 import { SERVICE_CATEGORIES } from '../types/banking';
 import type { BranchRecord, ServiceCategory } from '../types/banking';
 import {
+  AnimatedNumber,
   EmptyState,
   ErrorBanner,
-  LoadingBlock,
   MetricTile,
   PageHeader,
   SectionPanel,
   SemanticText,
+  SkeletonCard,
+  SkeletonChart,
 } from '../components/ui';
+import { springs, staggerContainer, staggerItem } from '../lib/motion';
 
 export function CustomerRedirection({
   branches,
@@ -151,11 +155,25 @@ export function CustomerRedirection({
       {error && <ErrorBanner message={error} onRetry={loadRedirection} />}
 
       {loading && !data ? (
-        <LoadingBlock rows={5} />
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {Array.from({ length: 4 }).map((_, idx) => (
+              <SkeletonCard key={idx} />
+            ))}
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-5">
+              <SkeletonChart />
+            </div>
+            <div className="lg:col-span-7">
+              <SkeletonChart />
+            </div>
+          </div>
+        </div>
       ) : data ? (
         <>
           {/* Clear Advisory Summary & Sample Distance Disclosure */}
-          <div className="bg-white border border-slate-200 rounded-lg p-5">
+          <div className="bg-white/95 backdrop-blur-sm border border-slate-200 rounded-lg p-5">
             <div className="text-xs font-medium text-blue-700 mb-1">
               Redirection Advisory · Human Approval Required
             </div>
@@ -168,48 +186,79 @@ export function CustomerRedirection({
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <MetricTile
-              label="Selected Branch Predicted Wait"
-              value={
-                data.sourceBranch.supportsService
-                  ? `${data.sourceBranch.predictedWaitMinutes} min`
-                  : 'Unsupported'
-              }
-              meta={data.sourceBranch.branchName}
-              tone={
-                !data.sourceBranch.supportsService || data.sourceBranch.waitCategory === 'Critical'
-                  ? 'critical'
-                  : data.sourceBranch.waitCategory === 'Long'
-                  ? 'warning'
-                  : 'default'
-              }
-            />
-            <MetricTile
-              label="Best Alternative Wait"
-              value={
-                data.recommendedAlternatives[0]
-                  ? `${data.recommendedAlternatives[0].predictedWaitMinutes} min`
-                  : 'N/A'
-              }
-              meta={data.recommendedAlternatives[0]?.branchName ?? 'No eligible alternative'}
-              tone="positive"
-            />
-            <MetricTile
-              label="Sample Distance to Best Alt"
-              value={
-                data.recommendedAlternatives[0]
-                  ? `${data.recommendedAlternatives[0].sampleDistanceKm} km`
-                  : '—'
-              }
-              meta="Demo coordinates (not live GPS)"
-            />
-            <MetricTile
-              label="Eligible Supporting Branches"
-              value={data.recommendedAlternatives.length}
-              meta={`${data.excludedUnsupportedBranches} excluded (service unavailable)`}
-            />
-          </div>
+          <motion.div
+            variants={staggerContainer}
+            initial="hidden"
+            animate="visible"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+          >
+            <motion.div variants={staggerItem}>
+              <MetricTile
+                label="Selected Branch Predicted Wait"
+                value={
+                  data.sourceBranch.supportsService ? (
+                    <AnimatedNumber
+                      value={data.sourceBranch.predictedWaitMinutes}
+                      decimals={1}
+                      suffix=" min"
+                    />
+                  ) : (
+                    'Unsupported'
+                  )
+                }
+                meta={data.sourceBranch.branchName}
+                tone={
+                  !data.sourceBranch.supportsService || data.sourceBranch.waitCategory === 'Critical'
+                    ? 'critical'
+                    : data.sourceBranch.waitCategory === 'Long'
+                    ? 'warning'
+                    : 'default'
+                }
+              />
+            </motion.div>
+            <motion.div variants={staggerItem}>
+              <MetricTile
+                label="Best Alternative Wait"
+                value={
+                  data.recommendedAlternatives[0] ? (
+                    <AnimatedNumber
+                      value={data.recommendedAlternatives[0].predictedWaitMinutes}
+                      decimals={1}
+                      suffix=" min"
+                    />
+                  ) : (
+                    'N/A'
+                  )
+                }
+                meta={data.recommendedAlternatives[0]?.branchName ?? 'No eligible alternative'}
+                tone="positive"
+              />
+            </motion.div>
+            <motion.div variants={staggerItem}>
+              <MetricTile
+                label="Sample Distance to Best Alt"
+                value={
+                  data.recommendedAlternatives[0] ? (
+                    <AnimatedNumber
+                      value={data.recommendedAlternatives[0].sampleDistanceKm}
+                      decimals={1}
+                      suffix=" km"
+                    />
+                  ) : (
+                    '—'
+                  )
+                }
+                meta="Demo coordinates (not live GPS)"
+              />
+            </motion.div>
+            <motion.div variants={staggerItem}>
+              <MetricTile
+                label="Eligible Supporting Branches"
+                value={<AnimatedNumber value={data.recommendedAlternatives.length} />}
+                meta={`${data.excludedUnsupportedBranches} excluded (service unavailable)`}
+              />
+            </motion.div>
+          </motion.div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-5">
@@ -289,8 +338,27 @@ export function CustomerRedirection({
                             <td className="py-2.5 px-2 text-right font-mono tabular-nums text-slate-700">
                               {alt.sampleDistanceKm} km
                             </td>
-                            <td className="py-2.5 px-2 text-right font-mono tabular-nums font-semibold text-slate-900">
-                              {alt.predictedWaitMinutes} min
+                            <td className="py-2.5 px-2 text-right font-mono tabular-nums font-semibold text-slate-900 min-w-[96px]">
+                              <div>{alt.predictedWaitMinutes} min</div>
+                              <div className="mt-1 h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                                <motion.div
+                                  initial={{ width: 0 }}
+                                  animate={{
+                                    width: `${Math.min(
+                                      100,
+                                      Math.round(
+                                        (alt.predictedWaitMinutes /
+                                          Math.max(1, data.sourceBranch.predictedWaitMinutes || 40)) *
+                                          100
+                                      )
+                                    )}%`,
+                                  }}
+                                  transition={springs.gentle}
+                                  className={`h-full rounded-full ${
+                                    idx === 0 ? 'bg-emerald-600' : 'bg-blue-600'
+                                  }`}
+                                />
+                              </div>
                             </td>
                             <td className="py-2.5 px-2 text-right font-mono tabular-nums text-slate-700">
                               {alt.currentQueueLength}

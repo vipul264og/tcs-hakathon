@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { Check, RefreshCw, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { api } from '../services/api';
 import type {
   AuthUser,
@@ -11,12 +12,13 @@ import type {
 import {
   EmptyState,
   ErrorBanner,
-  LoadingBlock,
   MetricTile,
   PageHeader,
   SectionPanel,
   SemanticText,
+  SkeletonCard,
 } from '../components/ui';
+import { springs } from '../lib/motion';
 
 interface RecommendationSummary {
   total: number;
@@ -467,7 +469,11 @@ export function RecommendationsCenter({
         subtitle="Every expected benefit is computed from live database records and actual baseline vs. counterfactual runs of the saved ML models — no synthetic estimates or fabricated percentages."
       >
         {loading ? (
-          <LoadingBlock rows={5} />
+          <div className="space-y-4">
+            {Array.from({ length: 3 }).map((_, idx) => (
+              <SkeletonCard key={idx} lines={4} />
+            ))}
+          </div>
         ) : recs.length === 0 ? (
           <EmptyState
             title="No recommendations match the selected filters"
@@ -475,15 +481,24 @@ export function RecommendationsCenter({
           />
         ) : (
           <div className="divide-y divide-slate-200">
-            {recs.map((rec) => {
-              const canUpdate =
-                user.role !== 'branch_manager' ||
-                !user.assignedBranchId ||
-                rec.branch_id === user.assignedBranchId;
-              const isPrompting = pendingDecision?.id === rec.recommendation_id;
+            <AnimatePresence mode="popLayout" initial={false}>
+              {recs.map((rec) => {
+                const canUpdate =
+                  user.role !== 'branch_manager' ||
+                  !user.assignedBranchId ||
+                  rec.branch_id === user.assignedBranchId;
+                const isPrompting = pendingDecision?.id === rec.recommendation_id;
 
-              return (
-                <article key={rec.recommendation_id} className="py-6 first:pt-0 last:pb-0 space-y-4">
+                return (
+                  <motion.article
+                    key={rec.recommendation_id}
+                    layout
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.98 }}
+                    transition={springs.snappy}
+                    className="py-6 first:pt-0 last:pb-0 space-y-4"
+                  >
                   <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
                     <div className="space-y-1.5 min-w-0">
                       <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
@@ -586,8 +601,15 @@ export function RecommendationsCenter({
                   </div>
 
                   {/* Inline Decision Note Confirmation Drawer */}
-                  {isPrompting && pendingDecision && (
-                    <div className="bg-slate-50 border border-slate-300 rounded-md p-3.5 space-y-2.5">
+                  <AnimatePresence>
+                    {isPrompting && pendingDecision && (
+                      <motion.div
+                        initial={{ opacity: 0, y: -6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -6 }}
+                        transition={springs.snappy}
+                        className="bg-slate-50 border border-slate-300 rounded-md p-3.5 space-y-2.5"
+                      >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold text-slate-900">
                           {pendingDecision.action === 'Approved'
@@ -643,8 +665,9 @@ export function RecommendationsCenter({
                               : 'Confirm Rejection'}
                         </button>
                       </div>
-                    </div>
-                  )}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
 
                   {/* Structured Supporting Evidence Cards */}
                   {rec.evidence && <EvidenceGrid evidence={rec.evidence} />}
@@ -685,9 +708,10 @@ export function RecommendationsCenter({
                       )}
                     </div>
                   )}
-                </article>
+                </motion.article>
               );
             })}
+            </AnimatePresence>
           </div>
         )}
       </SectionPanel>

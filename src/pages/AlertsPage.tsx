@@ -1,15 +1,17 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { CheckCheck } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { api } from '../services/api';
 import type { AlertRecord, BranchRecord } from '../types/banking';
 import {
   EmptyState,
   ErrorBanner,
-  LoadingBlock,
   PageHeader,
   SectionPanel,
   SemanticText,
+  SkeletonCard,
 } from '../components/ui';
+import { springs } from '../lib/motion';
 
 export function AlertsPage({
   branches,
@@ -132,7 +134,11 @@ export function AlertsPage({
         subtitle="Filter by priority or branch and acknowledge reviewed notifications"
       >
         {loading ? (
-          <LoadingBlock rows={5} />
+          <div className="space-y-3">
+            {Array.from({ length: 4 }).map((_, idx) => (
+              <SkeletonCard key={idx} lines={3} />
+            ))}
+          </div>
         ) : alerts.length === 0 ? (
           <EmptyState
             title="No alerts match the current filter"
@@ -140,45 +146,56 @@ export function AlertsPage({
           />
         ) : (
           <div className="divide-y divide-slate-200">
-            {alerts.map((alert) => (
-              <div
-                key={alert.alert_id}
-                className={`py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 ${
-                  alert.is_read ? 'opacity-65' : ''
-                }`}
-              >
-                <div className="space-y-1 max-w-3xl">
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                    <SemanticText level={alert.priority} label={`${alert.priority} Priority`} />
-                    <span aria-hidden="true">·</span>
-                    <span className="font-medium text-slate-800">{alert.branch_name}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{alert.category}</span>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-mono">
-                      {new Date(alert.created_at).toLocaleString()}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-medium">
-                      {alert.is_read ? 'Read' : 'Unread'}
-                    </span>
-                  </div>
-                  <h3 className="text-sm font-semibold text-slate-900">{alert.title}</h3>
-                  <p className="text-xs text-slate-600 leading-relaxed">{alert.description}</p>
-                  <p className="text-xs text-blue-800 pt-0.5">
-                    Suggested action: {alert.suggested_action}
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => handleToggleRead(alert)}
-                  className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 whitespace-nowrap shrink-0"
+            <AnimatePresence mode="popLayout" initial={false}>
+              {alerts.map((alert) => (
+                <motion.div
+                  key={alert.alert_id}
+                  layout
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: alert.is_read ? 0.65 : 1, y: 0 }}
+                  exit={{ opacity: 0, x: -12 }}
+                  transition={springs.snappy}
+                  className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3"
                 >
-                  {alert.is_read ? 'Mark Unread' : 'Mark Read'}
-                </button>
-              </div>
-            ))}
+                  <div className="space-y-1 max-w-3xl">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                      {!alert.is_read && alert.priority === 'Critical' && (
+                        <span className="relative flex h-2 w-2" aria-hidden="true">
+                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
+                          <span className="relative inline-flex rounded-full h-2 w-2 bg-red-600" />
+                        </span>
+                      )}
+                      <SemanticText level={alert.priority} label={`${alert.priority} Priority`} />
+                      <span aria-hidden="true">·</span>
+                      <span className="font-medium text-slate-800">{alert.branch_name}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{alert.category}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono">
+                        {new Date(alert.created_at).toLocaleString()}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-medium">
+                        {alert.is_read ? 'Read' : 'Unread'}
+                      </span>
+                    </div>
+                    <h3 className="text-sm font-semibold text-slate-900">{alert.title}</h3>
+                    <p className="text-xs text-slate-600 leading-relaxed">{alert.description}</p>
+                    <p className="text-xs text-blue-800 pt-0.5">
+                      Suggested action: {alert.suggested_action}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleToggleRead(alert)}
+                    className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 whitespace-nowrap shrink-0 transition-colors"
+                  >
+                    {alert.is_read ? 'Mark Unread' : 'Mark Read'}
+                  </button>
+                </motion.div>
+              ))}
+            </AnimatePresence>
           </div>
         )}
       </SectionPanel>
